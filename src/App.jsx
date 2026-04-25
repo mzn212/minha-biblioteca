@@ -9,6 +9,7 @@ export default function App() {
     autor: '',
     genero: '',
     dataPaginasAgosto: '',
+    valor: '',
     status: 'disponivel'
   })
 
@@ -48,6 +49,7 @@ export default function App() {
       autor: '',
       genero: '',
       dataPaginasAgosto: '',
+      valor: '',
       status: 'disponivel'
     })
     setFormularioAberto(false)
@@ -62,13 +64,18 @@ export default function App() {
   const marcarComoEmprestado = (id) => {
     const amigo = prompt('Para qual amigo você emprestou este livro?')
     if (amigo) {
+      const pagoPago = prompt('Valor cobrado (deixe em branco se gratuito):')
+      const valorCobrado = pagoPago ? parseFloat(pagoPago) : 0
+      
       setLivros(livros.map(livro =>
         livro.id === id
           ? {
               ...livro,
               status: 'emprestado',
               emprestadoPara: amigo,
-              dataEmprestimo: new Date().toLocaleDateString('pt-BR')
+              dataEmprestimo: new Date().toLocaleDateString('pt-BR'),
+              valorCobrado: valorCobrado,
+              pagoPago: false
             }
           : livro
       ))
@@ -76,14 +83,43 @@ export default function App() {
   }
 
   const devolverLivro = (id) => {
+    const livroParaDevolver = livros.find(l => l.id === id)
+    
+    if (livroParaDevolver && livroParaDevolver.valorCobrado > 0 && !livroParaDevolver.pagoPago) {
+      const foiPago = prompt(`O valor de R$ ${livroParaDevolver.valorCobrado.toFixed(2)} foi pago? (sim/não)`)
+      if (foiPago && foiPago.toLowerCase() === 'sim') {
+        setLivros(livros.map(livro =>
+          livro.id === id
+            ? {
+                ...livro,
+                status: 'disponivel',
+                emprestadoPara: null,
+                dataEmprestimo: null,
+                pagoPago: true
+              }
+            : livro
+        ))
+      } else if (foiPago && foiPago.toLowerCase() === 'não') {
+        alert(`Pendência: R$ ${livroParaDevolver.valorCobrado.toFixed(2)} a receber de ${livroParaDevolver.emprestadoPara}`)
+      }
+    } else {
+      setLivros(livros.map(livro =>
+        livro.id === id
+          ? {
+              ...livro,
+              status: 'disponivel',
+              emprestadoPara: null,
+              dataEmprestimo: null
+            }
+          : livro
+      ))
+    }
+  }
+
+  const marcarComoPago = (id) => {
     setLivros(livros.map(livro =>
       livro.id === id
-        ? {
-            ...livro,
-            status: 'disponivel',
-            emprestadoPara: null,
-            dataEmprestimo: null
-          }
+        ? { ...livro, pagoPago: true }
         : livro
     ))
   }
@@ -166,6 +202,20 @@ export default function App() {
                   placeholder="Ex: 320 pgs ou 25/12/2024"
                   value={novoLivro.dataPaginasAgosto}
                   onChange={(e) => setNovoLivro({ ...novoLivro, dataPaginasAgosto: e.target.value })}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Valor de Cobrança (R$)
+                </label>
+                <input
+                  type="number"
+                  placeholder="Ex: 5.00 ou deixe em branco para gratuito"
+                  value={novoLivro.valor}
+                  onChange={(e) => setNovoLivro({ ...novoLivro, valor: e.target.value })}
+                  step="0.01"
+                  min="0"
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
                 />
               </div>
@@ -282,6 +332,16 @@ export default function App() {
                       <p className="text-xs text-amber-700 mt-1">
                         🕐 Em: {livro.dataEmprestimo}
                       </p>
+                      {livro.valorCobrado > 0 && (
+                        <div className="mt-2 p-2 bg-amber-200 rounded border border-amber-400">
+                          <p className="text-sm font-bold text-amber-900">
+                            💰 Valor: R$ {livro.valorCobrado.toFixed(2)}
+                          </p>
+                          <p className={`text-xs mt-1 font-semibold ${livro.pagoPago ? 'text-green-700' : 'text-red-700'}`}>
+                            {livro.pagoPago ? '✅ Pago' : '❌ Pendente'}
+                          </p>
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -295,12 +355,22 @@ export default function App() {
                         📤 Emprestar
                       </button>
                     ) : (
-                      <button
-                        onClick={() => devolverLivro(livro.id)}
-                        className="flex-1 bg-green-500 hover:bg-green-600 text-white px-3 py-2 rounded-lg text-sm font-semibold transition"
-                      >
-                        ↩️ Devolvido
-                      </button>
+                      <>
+                        <button
+                          onClick={() => devolverLivro(livro.id)}
+                          className="flex-1 bg-green-500 hover:bg-green-600 text-white px-3 py-2 rounded-lg text-sm font-semibold transition"
+                        >
+                          ↩️ Devolvido
+                        </button>
+                        {livro.valorCobrado > 0 && !livro.pagoPago && (
+                          <button
+                            onClick={() => marcarComoPago(livro.id)}
+                            className="flex-1 bg-blue-500 hover:bg-blue-600 text-white px-3 py-2 rounded-lg text-sm font-semibold transition"
+                          >
+                            💳 Pago
+                          </button>
+                        )}
+                      </>
                     )}
                     <button
                       onClick={() => removerLivro(livro.id)}
